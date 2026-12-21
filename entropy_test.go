@@ -12,19 +12,19 @@ import (
 )
 
 func TestCalculateEntropy_Empty(t *testing.T) {
-	assert.Equal(t, 0.0, CalculateEntropy(nil))
-	assert.Equal(t, 0.0, CalculateEntropy([]byte{}))
+	assert.InDelta(t, 0.0, CalculateEntropy(nil), 1e-9)
+	assert.InDelta(t, 0.0, CalculateEntropy([]byte{}), 1e-9)
 }
 
 func TestCalculateEntropy_SingleValueIsZero(t *testing.T) {
 	// One distinct byte value carries no information.
-	assert.Equal(t, 0.0, CalculateEntropy([]byte{0x41}))
-	assert.Equal(t, 0.0, CalculateEntropy([]byte("aaaaaaaa")))
+	assert.InDelta(t, 0.0, CalculateEntropy([]byte{0x41}), 1e-9)
+	assert.InDelta(t, 0.0, CalculateEntropy([]byte("aaaaaaaa")), 1e-9)
 }
 
 func TestCalculateEntropy_TwoEqualValuesIsOneBit(t *testing.T) {
-	assert.Equal(t, 1.0, CalculateEntropy([]byte("ab")))
-	assert.Equal(t, 1.0, CalculateEntropy([]byte("aabb")))
+	assert.InDelta(t, 1.0, CalculateEntropy([]byte("ab")), 1e-9)
+	assert.InDelta(t, 1.0, CalculateEntropy([]byte("aabb")), 1e-9)
 }
 
 func TestCalculateEntropy_UniformDistributionIsMaximal(t *testing.T) {
@@ -33,6 +33,7 @@ func TestCalculateEntropy_UniformDistributionIsMaximal(t *testing.T) {
 	for i := range data {
 		data[i] = byte(i)
 	}
+
 	assert.InDelta(t, 8.0, CalculateEntropy(data), 1e-9)
 }
 

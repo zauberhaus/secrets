@@ -11,6 +11,7 @@ import (
 	"github.com/zauberhaus/reflect_utils"
 )
 
+// Singleton lazily creates a value on first use and caches it.
 type Singleton[T any] struct {
 	value T
 	init  func() T
@@ -18,10 +19,13 @@ type Singleton[T any] struct {
 	lock sync.Mutex
 }
 
+// NewSingleton returns a Singleton that calls init to create its value.
 func NewSingleton[T any](init func() T) Singleton[T] {
 	return Singleton[T]{init: init}
 }
 
+// Get returns the cached value, calling init while it is still empty.
+// It is safe for concurrent use.
 func (s *Singleton[T]) Get() T {
 	s.lock.Lock()
 	defer s.lock.Unlock()

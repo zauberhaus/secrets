@@ -57,8 +57,9 @@ func TestJWTToken_MarshalSecret(t *testing.T) {
 
 func TestJWTToken_UnmarshalText_Invalid(t *testing.T) {
 	var s jwt.Token
+
 	secret := secrets.NewSecret(&s)
 
 	err := secret.Set("not-a-valid-jwt")
-	assert.Error(t, err)
+	require.Error(t, err)
 }

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGuardedSecret_NewAndGet_String(t *testing.T) {
@@ -49,68 +50,74 @@ func TestGuardedSecret_String_Masked(t *testing.T) {
 
 func TestGuardedSecret_String_EmptyIsBlank(t *testing.T) {
 	var s GuardedSecret[string]
-	assert.Equal(t, "", s.String())
+	assert.Empty(t, s.String())
 }
 
 func TestGuardedSecret_MarshalText_Masked(t *testing.T) {
 	s := NewGuardedSecret("password123")
 	b, err := s.MarshalText()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "*****", string(b))
 }
 
 func TestGuardedSecret_MarshalText_Empty(t *testing.T) {
 	var s GuardedSecret[string]
+
 	b, err := s.MarshalText()
-	assert.NoError(t, err)
-	assert.Equal(t, "", string(b))
+	require.NoError(t, err)
+	assert.Empty(t, string(b))
 }
 
 func TestGuardedSecret_UnmarshalText_String(t *testing.T) {
 	var s GuardedSecret[string]
+
 	err := s.UnmarshalText([]byte("hello"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "hello", s.Secret())
 }
 
 func TestGuardedSecret_UnmarshalText_Bytes(t *testing.T) {
 	var s GuardedSecret[[]byte]
+
 	err := s.UnmarshalText([]byte("raw"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte("raw"), s.Secret())
 }
 
 func TestGuardedSecret_UnmarshalText_Empty(t *testing.T) {
 	s := NewGuardedSecret("initial")
 	err := s.UnmarshalText([]byte(""))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, s.Empty())
 }
 
 func TestGuardedSecret_UnmarshalText_Error(t *testing.T) {
 	var s GuardedSecret[int]
+
 	err := s.UnmarshalText([]byte("not-a-number"))
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestGuardedSecret_MarshalJSON_Masked(t *testing.T) {
 	s := NewGuardedSecret("abc")
 	data, err := json.Marshal(s)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"*****"`, string(data))
 }
 
 func TestGuardedSecret_UnmarshalJSON_String(t *testing.T) {
 	var s GuardedSecret[string]
+
 	err := json.Unmarshal([]byte(`"hello"`), &s)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "hello", s.Secret())
 }
 
 func TestGuardedSecret_UnmarshalJSON_Error(t *testing.T) {
 	var s GuardedSecret[string]
+
 	err := json.Unmarshal([]byte(`not-valid-json`), &s)
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestGuardedSecret_JSONRoundTrip(t *testing.T) {
@@ -118,26 +125,29 @@ func TestGuardedSecret_JSONRoundTrip(t *testing.T) {
 	s := NewGuardedSecret(original)
 
 	data, err := json.Marshal(s)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"*****"`, string(data)) // never leaks value
 
 	var s2 GuardedSecret[string]
+
 	err = json.Unmarshal([]byte(`"`+original+`"`), &s2)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, original, s2.Secret())
 }
 
 func TestGuardedSecret_Set(t *testing.T) {
 	var s GuardedSecret[string]
+
 	err := s.Set("hello")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "hello", s.Secret())
 }
 
 func TestGuardedSecret_Set_Error(t *testing.T) {
 	var s GuardedSecret[int]
+
 	err := s.Set("not-a-number")
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestGuardedSecret_Type(t *testing.T) {
@@ -151,14 +161,15 @@ func TestGuardedSecret_Type(t *testing.T) {
 func TestGuardedSecret_MarshalSecret(t *testing.T) {
 	s := NewGuardedSecret("my-value")
 	data, err := s.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte("my-value"), data)
 }
 
 func TestGuardedSecret_MarshalSecret_Empty(t *testing.T) {
 	var s GuardedSecret[string]
+
 	data, err := s.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte{}, data)
 }
 
@@ -166,7 +177,7 @@ func TestGuardedSecret_MarshalSecret_WipeDoesNotCorruptStored(t *testing.T) {
 	s := NewGuardedSecret("stable")
 
 	data, _ := s.MarshalSecret()
-	memguard_wipe(data) // simulate caller wiping the returned slice
+	memguardWipe(data) // simulate caller wiping the returned slice
 
 	// Secret must still decrypt correctly from the enclave.
 	assert.Equal(t, "stable", s.Secret())
@@ -175,7 +186,7 @@ func TestGuardedSecret_MarshalSecret_WipeDoesNotCorruptStored(t *testing.T) {
 func TestGuardedSecret_ID_NonEmpty(t *testing.T) {
 	s := NewGuardedSecret("some-token")
 	id, err := s.ID()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, id)
 }
 
@@ -197,6 +208,7 @@ func TestGuardedSecret_ID_Unique(t *testing.T) {
 
 func TestGuardedSecret_ValueIsNotStoredInPlainHeap(t *testing.T) {
 	const plaintext = "mysecretvalue"
+
 	s := NewGuardedSecret(plaintext)
 
 	// The enclave's Size() reflects the sealed bytes, not raw plaintext.
@@ -233,14 +245,15 @@ func TestGuardedSecret_CustomType_JSONMarshalerError(t *testing.T) {
 
 func TestGuardedSecret_UnmarshalText_PlainStruct(t *testing.T) {
 	var s GuardedSecret[plainStruct]
+
 	err := s.UnmarshalText([]byte(`{"name":"alice"}`))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "alice", s.Secret().Name)
 }
 
-// memguard_wipe zero-fills a slice to simulate the caller wiping the
+// memguardWipe zero-fills a slice to simulate the caller wiping the
 // buffer returned by MarshalSecret, without importing memguard directly.
-func memguard_wipe(b []byte) {
+func memguardWipe(b []byte) {
 	for i := range b {
 		b[i] = 0
 	}
@@ -253,36 +266,40 @@ func TestGuardedSecret_Destroy(t *testing.T) {
 	s.Destroy()
 
 	assert.True(t, s.Empty())
-	assert.Equal(t, "", s.String())
-	assert.Equal(t, "", s.Secret()) // reads as zero value after Destroy
+	assert.Empty(t, s.String())
+	assert.Empty(t, s.Secret()) // reads as zero value after Destroy
 }
 
 func TestGuardedSecret_Destroy_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	assert.NotPanics(t, func() { s.Destroy() })
 }
 
 func TestGuardedSecret_UnmarshalText_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := s.UnmarshalText([]byte("hello"))
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
 func TestGuardedSecret_UnmarshalJSON_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := s.UnmarshalJSON([]byte(`"hello"`))
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
 func TestGuardedSecret_Set_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := s.Set("hello")
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
@@ -291,7 +308,7 @@ func TestGuardedSecret_Destroy_ThenSet(t *testing.T) {
 	s.Destroy()
 
 	err := s.Set("second")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "second", s.Secret())
 }
 
@@ -303,12 +320,14 @@ func TestGuardedSecret_ConcurrentAccess(t *testing.T) {
 		wg.Add(2)
 		go func(n int) {
 			defer wg.Done()
+
 			for j := range 50 {
 				_ = s.Set(fmt.Sprintf("value-%d-%d", n, j))
 			}
 		}(i)
 		go func() {
 			defer wg.Done()
+
 			for range 50 {
 				_ = s.Secret()
 				_ = s.Empty()
@@ -316,6 +335,7 @@ func TestGuardedSecret_ConcurrentAccess(t *testing.T) {
 			}
 		}()
 	}
+
 	wg.Wait()
 
 	// The secret must still hold a consistent, decryptable value.
@@ -327,8 +347,9 @@ func TestGuardedSecret_UnmarshalText_WipesIntermediate(t *testing.T) {
 	// For T = []byte the decoded intermediate copy is wiped after sealing;
 	// the sealed value must still decrypt correctly.
 	var s GuardedSecret[[]byte]
+
 	err := s.UnmarshalText([]byte("wipe-check"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte("wipe-check"), s.Secret())
 }
 
@@ -348,49 +369,55 @@ func (f *failingUnmarshalText) UnmarshalText([]byte) error {
 
 func TestGuardedSecret_Get_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	val, err := s.get()
-	assert.NoError(t, err)
-	assert.Equal(t, "", val)
+	require.NoError(t, err)
+	assert.Empty(t, val)
 }
 
 func TestGuardedSecret_Get_UnmarshalError(t *testing.T) {
 	s := NewGuardedSecret(failingUnmarshalText{Data: "payload"})
 
 	_, err := s.get()
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 	assert.NotContains(t, err.Error(), "payload")
 }
 
 func TestGuardedSecret_Secret_PanicsOnDecodeError(t *testing.T) {
 	s := NewGuardedSecret(failingUnmarshalText{Data: "payload"})
+
 	assert.Panics(t, func() { _ = s.Secret() })
 }
 
 func TestGuardedSecret_MarshalSecret_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	data, err := s.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Empty(t, data)
 }
 
 func TestGuardedSecret_ID_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	id, err := s.ID()
-	assert.NoError(t, err)
-	assert.Equal(t, "", id)
+	require.NoError(t, err)
+	assert.Empty(t, id)
 }
 
 func TestGuardedSecret_Hash_NilReceiver(t *testing.T) {
 	var s *GuardedSecret[string]
+
 	hash, err := s.Hash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, [32]byte{}, hash)
 }
 
 func TestGuardedSecret_UnmarshalJSON_InvalidJSON(t *testing.T) {
 	var s GuardedSecret[string]
+
 	err := s.UnmarshalJSON([]byte("{not json"))
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.True(t, s.Empty())
 }
 
@@ -398,7 +425,8 @@ func TestGuardedSecret_UnmarshalJSON_BytesWipesIntermediate(t *testing.T) {
 	// For T = []byte the decoded intermediate copy is wiped after sealing;
 	// the sealed value must still decrypt correctly.
 	var s GuardedSecret[[]byte]
+
 	err := s.UnmarshalJSON([]byte(`"aGVsbG8="`)) // base64 of "hello"
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte("hello"), s.Secret())
 }

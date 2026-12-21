@@ -79,15 +79,11 @@ func TestPrivateKey_Ed25519Key_RoundTrip(t *testing.T) {
 	assert.True(t, key.Equal(got))
 }
 
-// privateKeyEqualer and publicKeyEqualer let tests compare crypto keys via
+// publicKeyEqualer lets tests compare crypto keys via
 // their own Equal method instead of assert.Equal/reflect.DeepEqual: RSA
 // keys cache an internal FIPS-mode shadow copy (rsa.PrivateKey.Precomputed.fips)
 // that's computed lazily and isn't guaranteed byte-identical between two
 // otherwise-equal keys, which makes DeepEqual comparisons flaky.
-type privateKeyEqualer interface {
-	Equal(x crypto.PrivateKey) bool
-}
-
 type publicKeyEqualer interface {
 	Equal(x crypto.PublicKey) bool
 }
@@ -97,6 +93,7 @@ func TestEncryptedSecret_CryptoSignerInterface_NoPanicsOnRead(t *testing.T) {
 	s := secrets.NewEncryptedSecret[crypto.Signer](signer)
 
 	var got crypto.Signer
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -108,6 +105,7 @@ func TestEncryptedSecret_CryptoSignerInterface_RSA_NoPanicsOnRead(t *testing.T) 
 	s := secrets.NewEncryptedSecret[crypto.Signer](signer)
 
 	var got crypto.Signer
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -119,6 +117,7 @@ func TestEncryptedSecret_CryptoSignerInterface_Ed25519_NoPanicsOnRead(t *testing
 	s := secrets.NewEncryptedSecret[crypto.Signer](signer)
 
 	var got crypto.Signer
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -130,6 +129,7 @@ func TestEncryptedSecret_PrivateKeyInterface_RSA_NoPanicsOnRead(t *testing.T) {
 	s := secrets.NewEncryptedSecret[crypto.PrivateKey](privKey)
 
 	var got crypto.PrivateKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -141,6 +141,7 @@ func TestEncryptedSecret_PrivateKeyInterface_EC_NoPanicsOnRead(t *testing.T) {
 	s := secrets.NewEncryptedSecret[crypto.PrivateKey](privKey)
 
 	var got crypto.PrivateKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -152,6 +153,7 @@ func TestEncryptedSecret_PrivateKeyInterface_Ed25519_NoPanicsOnRead(t *testing.T
 	s := secrets.NewEncryptedSecret[crypto.PrivateKey](privKey)
 
 	var got crypto.PrivateKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -163,6 +165,7 @@ func TestEncryptedSecret_PublicKeyInterface_RSA_NoPanicsOnRead(t *testing.T) {
 	s := secrets.NewEncryptedSecret[crypto.PrivateKey](pubKey)
 
 	var got crypto.PrivateKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -210,6 +213,7 @@ func TestEncryptedSecret_PublicKeyInterface_EC_NoPanicsOnRead(t *testing.T) {
 	s := secrets.NewEncryptedSecret(pubKey)
 
 	var got crypto.PublicKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})
@@ -224,6 +228,7 @@ func TestEncryptedSecret_PublicKeyInterface_Ed25519_NoPanicsOnRead(t *testing.T)
 	s := secrets.NewEncryptedSecret(pubKey)
 
 	var got crypto.PublicKey
+
 	assert.NotPanics(t, func() {
 		got = s.Secret()
 	})

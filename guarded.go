@@ -54,6 +54,7 @@ func NewGuardedSecret[T any](val T) *GuardedSecret[T] {
 	if err := s.set(val); err != nil {
 		panic(err)
 	}
+
 	return s
 }
 
@@ -61,7 +62,9 @@ func (s *GuardedSecret[T]) set(val T) error {
 	if s == nil {
 		return ErrNilSecret
 	}
-	plain := PlainSecret[T]{val: val}
+
+	plain := PlainSecret[T]{val: &val}
+
 	data, err := plain.MarshalSecret()
 	if err != nil {
 		return err
@@ -74,6 +77,7 @@ func (s *GuardedSecret[T]) set(val T) error {
 
 	// NewEnclave copies data into protected memory and wipes the source slice.
 	s.enclave.Store(memguard.NewEnclave(data))
+
 	return nil
 }
 
@@ -112,6 +116,7 @@ func (s *GuardedSecret[T]) Secret() T {
 	if err != nil {
 		panic(err)
 	}
+
 	return val
 }
 
@@ -123,6 +128,7 @@ func (s *GuardedSecret[T]) Destroy() {
 	}
 }
 
+// Empty reports whether the secret is nil or holds no sealed value.
 func (s *GuardedSecret[T]) Empty() bool {
 	return s == nil || s.enclave.Load() == nil
 }
@@ -133,6 +139,7 @@ func (s *GuardedSecret[T]) String() string {
 	if s.Empty() {
 		return ""
 	}
+
 	return strings.Repeat("*", 5)
 }
 
@@ -141,10 +148,17 @@ func (s *GuardedSecret[T]) GoString() string {
 	return goString(reflect.TypeOf(s), s.String())
 }
 
+// Format masks the value for every fmt verb; see [formatSecret].
+func (s *GuardedSecret[T]) Format(f fmt.State, verb rune) {
+	formatSecret(f, verb, s.String(), s.GoString())
+}
+
+// MarshalText returns the masked form of the secret, never the plaintext.
 func (s *GuardedSecret[T]) MarshalText() ([]byte, error) {
 	return []byte(s.String()), nil
 }
 
+// UnmarshalText parses text and seals the result in a memguard enclave.
 func (s *GuardedSecret[T]) UnmarshalText(text []byte) error {
 	if s == nil {
 		return ErrNilSecret
@@ -167,10 +181,12 @@ func (s *GuardedSecret[T]) UnmarshalText(text []byte) error {
 	return err
 }
 
+// MarshalJSON returns the masked form of the secret as a JSON string.
 func (s *GuardedSecret[T]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(s.String())
 }
 
+// UnmarshalJSON decodes data into a T and seals it in a memguard enclave.
 func (s *GuardedSecret[T]) UnmarshalJSON(data []byte) error {
 	if s == nil {
 		return ErrNilSecret
@@ -194,7 +210,12 @@ func (s *GuardedSecret[T]) UnmarshalJSON(data []byte) error {
 
 // Set implements pflag.Value.
 func (s *GuardedSecret[T]) Set(txt string) error {
-	return s.UnmarshalText([]byte(txt))
+	// The value is re-encoded before it is stored, so the temporary
+	// byte copy of txt can be wiped (txt itself is immutable).
+	text := []byte(txt)
+	defer memguard.WipeBytes(text)
+
+	return s.UnmarshalText(text)
 }
 
 // Type implements pflag.Value.
@@ -224,19 +245,16 @@ func (s *GuardedSecret[T]) MarshalSecret() ([]byte, error) {
 	return append([]byte(nil), buf.Bytes()...), nil
 }
 
-// ID returns a short Base58 identifier derived from [GuardedSecret.Hash].
-// See Hash for the dictionary-attack caveat.
+// ID returns a short identifier for logging and correlation: the first
+// 8 bytes of HMAC-SHA256 of the plaintext under the ID key (see
+// [SetIDKey]), Base58 encoded. Without the key it cannot be used to test
+// guesses of the plaintext offline.
 func (s *GuardedSecret[T]) ID() (string, error) {
 	if s == nil {
 		return "", nil
 	}
 
-	hash, err := s.Hash()
-	if err != nil {
-		return "", err
-	}
-
-	return Base58Encode(hash[:][:8]), nil
+	return secretID(s)
 }
 
 // Hash returns an unsalted SHA-256 hash of the plaintext. For low-entropy
@@ -254,9 +272,11 @@ func (s *GuardedSecret[T]) Hash() ([32]byte, error) {
 
 	hash := sha256.Sum256(data)
 	memguard.WipeBytes(data)
+
 	return hash, nil
 }
 
+// Equal reports whether s and sec hold the same plaintext; see [Equal].
 func (s *GuardedSecret[T]) Equal(sec Secret[T]) bool {
 	return equalHash(s, sec)
 }

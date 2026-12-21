@@ -48,7 +48,7 @@ func (m mockJSON) MarshalJSON() ([]byte, error) {
 }
 
 func TestSimpleSecret_ByteArray(t *testing.T) {
-	sec := &PlainSecret[[]byte]{val: []byte("initial")}
+	sec := &PlainSecret[[]byte]{val: new([]byte("initial"))}
 
 	if string(sec.Secret()) != "initial" {
 		t.Errorf("Expected 'initial', got '%s'", string(sec.Secret()))
@@ -58,6 +58,7 @@ func TestSimpleSecret_ByteArray(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+
 	if string(b) != "*****" { // fixed-width mask, independent of value length
 		t.Errorf("Expected '*****', got '%s'", string(b))
 	}
@@ -75,7 +76,7 @@ func TestSimpleSecret_ByteArray(t *testing.T) {
 }
 
 func TestSimpleSecret_String(t *testing.T) {
-	sec := &PlainSecret[string]{val: "hello there"}
+	sec := &PlainSecret[string]{val: new("hello there")}
 
 	if sec.Secret() != "hello there" {
 		t.Errorf("Expected 'hello there', got '%s'", sec.Secret())
@@ -85,6 +86,7 @@ func TestSimpleSecret_String(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+
 	if string(b) != "*****" { // fixed-width mask, independent of value length
 		t.Errorf("Expected '*****', got '%s'", string(b))
 	}
@@ -147,17 +149,17 @@ func TestSimpleSecret_Empty(t *testing.T) {
 		t.Error("Expected nil string secret to be empty")
 	}
 
-	emptyStrSec := &PlainSecret[string]{val: ""}
+	emptyStrSec := &PlainSecret[string]{val: new("")}
 	if !emptyStrSec.Empty() {
 		t.Error("Expected empty string secret to be empty")
 	}
 
-	emptyBytesSec := &PlainSecret[[]byte]{val: []byte{}}
+	emptyBytesSec := &PlainSecret[[]byte]{val: new([]byte{})}
 	if !emptyBytesSec.Empty() {
 		t.Error("Expected empty bytes secret to be empty")
 	}
 
-	nonEmptyBytesSec := &PlainSecret[[]byte]{val: []byte("val")}
+	nonEmptyBytesSec := &PlainSecret[[]byte]{val: new([]byte("val"))}
 	if nonEmptyBytesSec.Empty() {
 		t.Error("Expected non-empty bytes secret to not be empty")
 	}
@@ -168,14 +170,15 @@ func TestSimpleSecret_JSONMarshaler(t *testing.T) {
 	assert.False(t, es.Empty())
 
 	data, err := json.Marshal(es)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"*****"`, string(data))
 }
 
 func TestSimpleSecret_JSONUnmarshaler(t *testing.T) {
 	var es PlainSecret[string]
+
 	err := json.Unmarshal([]byte(`"abcdefg"`), &es)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.False(t, es.Empty())
 
 	text := es.Secret()
@@ -184,8 +187,9 @@ func TestSimpleSecret_JSONUnmarshaler(t *testing.T) {
 
 func TestSimpleSecret_Set(t *testing.T) {
 	var s PlainSecret[string]
+
 	err := s.Set("hello")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "hello", s.Secret())
 }
 
@@ -199,28 +203,31 @@ func TestSimpleSecret_Type(t *testing.T) {
 
 func TestSimpleSecret_Secret_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
-	assert.Equal(t, "", s.Secret())
+	assert.Empty(t, s.Secret())
 }
 
 func TestSimpleSecret_UnmarshalText_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
+
 	err := s.UnmarshalText([]byte("hello"))
-	assert.ErrorIs(t, err, ErrNilSecret)
+	require.ErrorIs(t, err, ErrNilSecret)
 }
 
 func TestSimpleSecret_UnmarshalJSON_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := s.UnmarshalJSON([]byte(`"hello"`))
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
 func TestSimpleSecret_ID_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
+
 	assert.NotPanics(t, func() {
 		id, err := s.ID()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Empty(t, id)
 	})
 }
@@ -232,8 +239,9 @@ type plainStruct struct {
 
 func TestSimpleSecret_UnmarshalText_PlainStruct(t *testing.T) {
 	var s PlainSecret[plainStruct]
+
 	err := s.UnmarshalText([]byte(`{"name":"alice"}`))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "alice", s.Secret().Name)
 }
 
@@ -241,8 +249,9 @@ func TestSimpleSecret_UnmarshalText_NonPointerJSON(t *testing.T) {
 	// mockGlobalJSON is a value type whose *T implements json.Unmarshaler.
 	// This exercises the non-pointer json.Unmarshaler branch in UnmarshalText.
 	var s PlainSecret[mockGlobalJSON]
+
 	err := s.UnmarshalText([]byte(`"json-data"`))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, mockGlobalJSON("json-data"), s.Secret())
 }
 
@@ -250,30 +259,32 @@ func TestSimpleSecret_UnmarshalText_NonPointerText(t *testing.T) {
 	// mockGlobalText is a value type whose *T implements encoding.TextUnmarshaler.
 	// This exercises the non-pointer TextUnmarshaler branch in UnmarshalText.
 	var s PlainSecret[mockGlobalText]
+
 	err := s.UnmarshalText([]byte("text-data"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, mockGlobalText("text-data"), s.Secret())
 }
 
 func TestSimpleSecret_UnmarshalJSON_Error(t *testing.T) {
 	var s PlainSecret[string]
+
 	err := s.UnmarshalJSON([]byte(`not-valid-json`))
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestSimpleSecret_UnmarshalText_NilPointerJSON(t *testing.T) {
-	// s.val is a nil *mockJSON; the IsNil branch allocates a new instance.
-	s := PlainSecret[*mockJSON]{val: nil}
+	// The value is a nil *mockJSON; the IsNil branch allocates a new instance.
+	s := PlainSecret[*mockJSON]{}
 	err := s.UnmarshalText([]byte("new-json-data"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "new-json-data", s.Secret().Data)
 }
 
 func TestSimpleSecret_UnmarshalText_NilPointerText(t *testing.T) {
-	// s.val is a nil *mockSerializable; the IsNil branch allocates a new instance.
-	s := PlainSecret[*mockSerializable]{val: nil}
+	// The value is a nil *mockSerializable; the IsNil branch allocates a new instance.
+	s := PlainSecret[*mockSerializable]{}
 	err := s.UnmarshalText([]byte("new-text-data"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "new-text-data", s.Secret().Data)
 }
 
@@ -282,9 +293,9 @@ func TestSimpleSecret_UnmarshalText_PointerNoInterface(t *testing.T) {
 	// so UnmarshalText falls through to the reflect_utils.IsPointer branch
 	// and calls json.Unmarshal directly on the pointer value.
 	n := 0
-	s := PlainSecret[*int]{val: &n}
+	s := PlainSecret[*int]{val: new(&n)}
 	err := s.UnmarshalText([]byte("42"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, 42, *s.Secret())
 }
 
@@ -300,7 +311,7 @@ func (e *errorTextMarshal) UnmarshalText([]byte) error { return nil }
 func TestSimpleSecret_MarshalSecret_TextMarshalError(t *testing.T) {
 	s := NewSecret(errorTextMarshal{})
 	_, err := s.MarshalSecret()
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Equal(t, "text marshal error", err.Error())
 }
 
@@ -316,14 +327,14 @@ func (j jsonMarshalErrorType) MarshalJSON() ([]byte, error) {
 func TestSimpleSecret_MarshalSecret_JSONMarshalError(t *testing.T) {
 	s := NewSecret(jsonMarshalErrorType{})
 	_, err := s.MarshalSecret()
-	assert.Error(t, err)
-	assert.ErrorContains(t, err, "json marshal error")
+	require.Error(t, err)
+	require.ErrorContains(t, err, "json marshal error")
 }
 
 func TestSimpleSecret_ID_String(t *testing.T) {
 	s := NewSecret("my-secret")
 	id, err := s.ID()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, id)
 }
 
@@ -332,8 +343,9 @@ func TestSimpleSecret_ID_Deterministic(t *testing.T) {
 	s2 := NewSecret("same-value")
 	id1, err1 := s1.ID()
 	id2, err2 := s2.ID()
-	assert.NoError(t, err1)
-	assert.NoError(t, err2)
+
+	require.NoError(t, err1)
+	require.NoError(t, err2)
 	assert.Equal(t, id1, id2)
 }
 
@@ -348,30 +360,30 @@ func TestSimpleSecret_ID_DifferentValues(t *testing.T) {
 func TestSimpleSecret_ID_Bytes(t *testing.T) {
 	s := NewSecret([]byte("byte-secret"))
 	id, err := s.ID()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, id)
 }
 
 func TestSimpleSecret_ID_MarshalError(t *testing.T) {
 	s := NewSecret(errorTextMarshal{})
 	_, err := s.ID()
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Equal(t, "text marshal error", err.Error())
 }
 
 func TestSimpleSecret_Destroy_String(t *testing.T) {
-	s := PlainSecret[string]{val: "sensitive"}
+	s := PlainSecret[string]{val: new("sensitive")}
 	assert.False(t, s.Empty())
 
 	s.Destroy()
 
 	assert.True(t, s.Empty())
-	assert.Equal(t, "", s.String())
-	assert.Equal(t, "", s.Secret())
+	assert.Empty(t, s.String())
+	assert.Empty(t, s.Secret())
 }
 
 func TestSimpleSecret_Destroy_Bytes(t *testing.T) {
-	s := PlainSecret[[]byte]{val: []byte("sensitive")}
+	s := PlainSecret[[]byte]{val: new([]byte("sensitive"))}
 	assert.False(t, s.Empty())
 
 	s.Destroy()
@@ -382,20 +394,21 @@ func TestSimpleSecret_Destroy_Bytes(t *testing.T) {
 
 func TestSimpleSecret_Destroy_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
+
 	assert.NotPanics(t, func() { s.Destroy() })
 }
 
 func TestSimpleSecret_Destroy_ThenSet(t *testing.T) {
-	s := PlainSecret[string]{val: "first"}
+	s := PlainSecret[string]{val: new("first")}
 	s.Destroy()
 
 	err := s.Set("second")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "second", s.Secret())
 }
 
 func TestSimpleSecret_Destroy_Struct(t *testing.T) {
-	s := PlainSecret[plainStruct]{val: plainStruct{Name: "alice"}}
+	s := PlainSecret[plainStruct]{val: new(plainStruct{Name: "alice"})}
 	assert.False(t, s.Empty())
 
 	s.Destroy()
@@ -418,42 +431,44 @@ func (f *failingUnmarshalJSON) UnmarshalJSON([]byte) error {
 }
 
 func TestSimpleSecret_UnmarshalText_PointerJSONError(t *testing.T) {
-	s := PlainSecret[*failingUnmarshalJSON]{val: &failingUnmarshalJSON{}}
+	s := PlainSecret[*failingUnmarshalJSON]{val: new(&failingUnmarshalJSON{})}
 	err := s.UnmarshalText([]byte("anything"))
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 }
 
 func TestSimpleSecret_UnmarshalText_ValueJSONError(t *testing.T) {
 	var s PlainSecret[failingUnmarshalJSON]
+
 	err := s.UnmarshalText([]byte("anything"))
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 }
 
 func TestSimpleSecret_UnmarshalText_PointerTextError(t *testing.T) {
-	s := PlainSecret[*failingUnmarshalText]{val: &failingUnmarshalText{}}
+	s := PlainSecret[*failingUnmarshalText]{val: new(&failingUnmarshalText{})}
 	err := s.UnmarshalText([]byte("anything"))
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 }
 
 func TestSimpleSecret_UnmarshalText_ValueTextError(t *testing.T) {
 	var s PlainSecret[failingUnmarshalText]
+
 	err := s.UnmarshalText([]byte("anything"))
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 }
 
 func TestSimpleSecret_UnmarshalText_PointerFallbackJSONError(t *testing.T) {
 	// *plainStruct implements neither interface, so it falls through to
 	// json.Unmarshal on the pointer.
-	s := PlainSecret[*plainStruct]{val: &plainStruct{}}
+	s := PlainSecret[*plainStruct]{val: new(&plainStruct{})}
 	err := s.UnmarshalText([]byte("{not json"))
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestSimpleSecret_UnmarshalText_NilPointerFallbackJSON(t *testing.T) {
-	// *plainStruct implements neither interface and s.val starts nil, so
+	// *plainStruct implements neither interface and the value starts nil, so
 	// UnmarshalText must allocate a target before calling json.Unmarshal
 	// on the pointer, instead of passing a nil pointer to json.Unmarshal.
-	s := PlainSecret[*plainStruct]{val: nil}
+	s := PlainSecret[*plainStruct]{}
 	err := s.UnmarshalText([]byte(`{"name":"alice"}`))
 	require.NoError(t, err)
 	require.NotNil(t, s.Secret())
@@ -473,13 +488,14 @@ func (mockSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) {
 func TestSimpleSecret_MarshalSecret_SignerError(t *testing.T) {
 	s := NewSecret(mockSigner{})
 	_, err := s.MarshalSecret()
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestSimpleSecret_UnmarshalText_SignerInvalidDER(t *testing.T) {
 	var s PlainSecret[*ecdsa.PrivateKey]
+
 	err := s.UnmarshalText([]byte("not a valid PKCS8 key"))
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestSimpleSecret_UnmarshalText_SignerTypeMismatch(t *testing.T) {
@@ -490,11 +506,12 @@ func TestSimpleSecret_UnmarshalText_SignerTypeMismatch(t *testing.T) {
 	der, err := x509.MarshalPKCS8PrivateKey(priv)
 	require.NoError(t, err)
 
-	//der = append(pkcs8Header, der...)
+	// der = append(pkcs8Header, der...)
 
 	var s PlainSecret[*ecdsa.PrivateKey]
+
 	err = s.UnmarshalText(der)
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 }
 
 func TestSimpleSecret_Signer_RoundTrip(t *testing.T) {
@@ -537,6 +554,7 @@ func TestSimpleSecret_MarshalSecret_PublicKeyHeaderNotShared(t *testing.T) {
 
 	dataA, err := NewSecret(keyA.Public()).MarshalSecret()
 	require.NoError(t, err)
+
 	dataACopy := append([]byte(nil), dataA...)
 
 	_, err = NewSecret(keyB.Public()).MarshalSecret()
@@ -563,7 +581,38 @@ func TestSimpleSecret_PublicKeyInterface_RoundTrip(t *testing.T) {
 
 func TestSimpleSecret_Hash_NilReceiver(t *testing.T) {
 	var s *PlainSecret[string]
+
 	hash, err := s.Hash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, [32]byte{}, hash)
+}
+
+func TestPlainSecret_CopiesKeepTheirValue(t *testing.T) {
+	a := PlainSecret[string]{}
+	require.NoError(t, a.Set("first"))
+
+	b := a
+	require.NoError(t, a.Set("second"))
+	assert.Equal(t, "first", b.Secret())
+	assert.Equal(t, "second", a.Secret())
+
+	a.Destroy()
+	assert.Equal(t, "first", b.Secret())
+	assert.True(t, a.Empty())
+}
+
+func TestPlainSecret_FailedSetKeepsPreviousValue(t *testing.T) {
+	type config struct {
+		A int `json:"a"`
+	}
+
+	s := PlainSecret[*config]{}
+	require.NoError(t, s.Set(`{"a":1}`))
+	require.Error(t, s.Set(`{"a":"not a number"}`))
+	assert.Equal(t, 1, s.Secret().A)
+
+	n := PlainSecret[int]{}
+	require.NoError(t, n.Set("7"))
+	require.Error(t, n.Set("x"))
+	assert.Equal(t, 7, n.Secret())
 }

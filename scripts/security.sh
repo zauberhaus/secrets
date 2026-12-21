@@ -26,6 +26,9 @@ cd "$(dirname "$0")/.."
 echo "==> go vet"
 go vet ./... || status=1
 
+echo "==> golangci-lint"
+run_tool golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./... || status=1
+
 echo "==> govulncheck"
 run_tool govulncheck golang.org/x/vuln/cmd/govulncheck@latest ./... || status=1
 

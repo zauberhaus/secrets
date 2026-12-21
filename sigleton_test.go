@@ -20,6 +20,7 @@ func TestSingleton_String(t *testing.T) {
 	if val1 != "hello" {
 		t.Errorf("Expected 'hello', got '%s'", val1)
 	}
+
 	if initCount != 1 {
 		t.Errorf("Expected initCount to be 1, got %d", initCount)
 	}
@@ -29,6 +30,7 @@ func TestSingleton_String(t *testing.T) {
 	if val2 != "hello" {
 		t.Errorf("Expected 'hello', got '%s'", val2)
 	}
+
 	if initCount != 1 {
 		t.Errorf("Expected initCount to still be 1, got %d", initCount)
 	}
@@ -45,6 +47,7 @@ func TestSingleton_Int(t *testing.T) {
 	if val1 != 42 {
 		t.Errorf("Expected 42, got %d", val1)
 	}
+
 	if initCount != 1 {
 		t.Errorf("Expected initCount to be 1, got %d", initCount)
 	}
@@ -54,6 +57,7 @@ func TestSingleton_Int(t *testing.T) {
 	if val2 != 42 {
 		t.Errorf("Expected 42, got %d", val2)
 	}
+
 	if initCount != 1 {
 		t.Errorf("Expected initCount to still be 1, got %d", initCount)
 	}

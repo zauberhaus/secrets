@@ -17,7 +17,7 @@ import (
 // immutable string returned by os.Getenv, neither of which can be wiped.
 func NewEncryptedSecretFromEnv(name string) *EncryptedSecret[[]byte] {
 	secret := os.Getenv(name)
-	defer os.Unsetenv(name)
+	defer func() { _ = os.Unsetenv(name) }()
 
 	plaintext := []byte(secret)
 	defer memguard.WipeBytes(plaintext)
@@ -26,5 +26,6 @@ func NewEncryptedSecretFromEnv(name string) *EncryptedSecret[[]byte] {
 	if err := s.set(plaintext); err != nil {
 		panic(err)
 	}
+
 	return &s
 }

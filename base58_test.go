@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBase58Encode_KnownValues(t *testing.T) {
@@ -28,7 +29,7 @@ func TestBase58Encode_KnownValues(t *testing.T) {
 }
 
 func TestBase58Encode_Empty(t *testing.T) {
-	assert.Equal(t, "", Base58Encode([]byte{}))
+	assert.Empty(t, Base58Encode([]byte{}))
 }
 
 func TestBase58Decode_KnownValues(t *testing.T) {
@@ -44,20 +45,20 @@ func TestBase58Decode_KnownValues(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got, err := Base58Decode(tt.input)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, tt.expected, got)
 	}
 }
 
 func TestBase58Decode_Empty(t *testing.T) {
 	got, err := Base58Decode("")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte{}, got)
 }
 
 func TestBase58Decode_InvalidCharacter(t *testing.T) {
 	_, err := Base58Decode("invalid0OIl") // '0', 'O', 'I', 'l' are not in the alphabet
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestBase58RoundTrip(t *testing.T) {
@@ -71,7 +72,7 @@ func TestBase58RoundTrip(t *testing.T) {
 	for _, input := range inputs {
 		encoded := Base58Encode(input)
 		decoded, err := Base58Decode(encoded)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, input, decoded)
 	}
 }
@@ -86,7 +87,7 @@ func TestBase58Encode_OnlyUsesAlphabet(t *testing.T) {
 func TestBase58Encode_LeadingZeros(t *testing.T) {
 	// Each leading zero byte encodes as '1'
 	encoded := Base58Encode([]byte{0x00, 0x00, 0x00, 0x01})
-	assert.True(t, len(encoded) >= 3)
+	assert.GreaterOrEqual(t, len(encoded), 3)
 	assert.Equal(t, "111", encoded[:3])
 }
 

@@ -20,7 +20,7 @@ import (
 const leak = "top-secret"
 
 func TestGoString_Masks(t *testing.T) {
-	plain := PlainSecret[string]{val: leak}
+	plain := PlainSecret[string]{val: new(leak)}
 	enc := newEncrypted(leak)
 	flag := NewStringSecret(leak).(*StringSecret)
 
@@ -85,6 +85,7 @@ func TestParseErrors_DoNotLeakInput(t *testing.T) {
 	}
 
 	var f StringSecret
+
 	err := f.UnmarshalJSON([]byte(input))
 	require.ErrorIs(t, err, ErrInvalidValue)
 	assert.NotContains(t, err.Error(), input)
@@ -102,7 +103,7 @@ func TestSanitizeFlagError_StripsSecretValue(t *testing.T) {
 	clean := SanitizeFlagError(err)
 	assert.NotContains(t, clean.Error(), "hunter2")
 	assert.Contains(t, clean.Error(), `"-p, --pin"`)
-	assert.ErrorIs(t, clean, ErrInvalidValue)
+	require.ErrorIs(t, clean, ErrInvalidValue)
 }
 
 func TestSanitizeFlagError_LeavesOtherErrors(t *testing.T) {
@@ -113,11 +114,12 @@ func TestSanitizeFlagError_LeavesOtherErrors(t *testing.T) {
 	err := fs.Parse([]string{"--count=abc"})
 	require.Error(t, err)
 	assert.Equal(t, err, SanitizeFlagError(err))
-	assert.Nil(t, SanitizeFlagError(nil))
+	require.NoError(t, SanitizeFlagError(nil))
 }
 
 func TestSanitizeFlagError_Cobra(t *testing.T) {
 	var out strings.Builder
+
 	cmd := buildCmd(newEncrypted(0))
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
@@ -136,13 +138,14 @@ func TestCiphertext_BoundToType(t *testing.T) {
 	str := newEncrypted("value")
 
 	var b EncryptedSecret[[]byte]
-	b.data = append([]byte(nil), str.data...)
-	_, err := b.MarshalSecret()
-	assert.Error(t, err, "string ciphertext must not decrypt as []byte")
 
-	f := StringSecret(append([]byte(nil), str.data...))
+	b.data = new(append([]byte(nil), str.ciphertext()...))
+	_, err := b.MarshalSecret()
+	require.Error(t, err, "string ciphertext must not decrypt as []byte")
+
+	f := StringSecret(append([]byte(nil), str.ciphertext()...))
 	_, err = f.MarshalSecret()
-	assert.Error(t, err, "EncryptedSecret ciphertext must not decrypt as SecretStringFlag")
+	require.Error(t, err, "EncryptedSecret ciphertext must not decrypt as SecretStringFlag")
 }
 
 func TestSetKey_WipesKeyOnPanic(t *testing.T) {
@@ -151,24 +154,26 @@ func TestSetKey_WipesKeyOnPanic(t *testing.T) {
 
 	secKey.enclave = nil
 	short := []byte("too-short")
+
 	assert.Panics(t, func() { SetKey(short) })
 	assert.Equal(t, make([]byte, len(short)), short)
 
 	secKey.enclave = memguard.NewEnclave(make([]byte, 32))
 	again := []byte("0123456789abcdef0123456789abcdef")
+
 	assert.Panics(t, func() { SetKey(again) })
 	assert.Equal(t, make([]byte, len(again)), again)
 }
 
 func TestBase58Decode_RejectsOversizedInput(t *testing.T) {
 	_, err := Base58Decode(strings.Repeat("2", MaxBase58DecodeLen+1))
-	assert.ErrorContains(t, err, "too long")
+	require.ErrorContains(t, err, "too long")
 
 	_, err = Base58Decode(strings.Repeat("2", MaxBase58DecodeLen))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	_, err = Base58Decode("2é")
-	assert.ErrorContains(t, err, "invalid base58 character")
+	require.ErrorContains(t, err, "invalid base58 character")
 }
 
 // newEncrypted builds an *EncryptedSecret without NewEncryptedSecret's
@@ -179,6 +184,7 @@ func newEncrypted[T any](v T) *EncryptedSecret[T] {
 	if err := s.set(v); err != nil {
 		panic(err)
 	}
+
 	return s
 }
 
