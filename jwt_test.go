@@ -11,7 +11,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zauberhaus/secrets"
+	"github.com/zauberhaus/secrets/v2"
 )
 
 func generateJWTToken(t *testing.T) *jwt.Token {

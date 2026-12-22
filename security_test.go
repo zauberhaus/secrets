@@ -143,7 +143,7 @@ func TestCiphertext_BoundToType(t *testing.T) {
 	_, err := b.MarshalSecret()
 	require.Error(t, err, "string ciphertext must not decrypt as []byte")
 
-	f := StringSecret(append([]byte(nil), str.ciphertext()...))
+	f := StringSecret{data: new(append([]byte(nil), str.ciphertext()...))}
 	_, err = f.MarshalSecret()
 	require.Error(t, err, "EncryptedSecret ciphertext must not decrypt as SecretStringFlag")
 }

@@ -55,7 +55,7 @@ es.Secret()   // []byte("my-api-key")   — decrypts on demand
 
 ### `StringSecret`
 
-A non-generic, `[]byte`-backed type for string-valued secrets (e.g. CLI flags). The slice itself holds the AES-256-GCM ciphertext, encrypted with the same package key (and `SetKey`) as `EncryptedSecret`, so no wrapper struct is needed. It satisfies `Secret[[]byte]`: `Secret()` returns the plaintext as a caller-owned `[]byte` that can be wiped after use.
+A non-generic type for string-valued secrets (e.g. CLI flags). It holds the AES-256-GCM ciphertext, encrypted with the same package key (and `SetKey`) as `EncryptedSecret`. It satisfies `Secret[[]byte]`: `Secret()` returns the plaintext as a caller-owned `[]byte` that can be wiped after use.
 
 ```go
 s := secrets.NewStringSecret("my-api-key") // Secret[[]byte] (a *StringSecret)
@@ -68,8 +68,6 @@ s2 := secrets.NewStringFlag(&val)
 ```
 
 The same key-management and memory-exposure caveats as `EncryptedSecret` apply.
-
-> Keep a `StringSecret` in structs as a pointer (`*StringSecret`, which `NewStringSecret` returns). `fmt` and `slog`'s text handler can't call `String()` on a value in an unexported struct field: a `StringSecret` held there by value prints as its ciphertext bytes, which reveal the secret's length (never the plaintext). A pointer field prints only as an address. The other secret types don't have this problem.
 
 ## The `Secret[T]` interface
 
@@ -120,7 +118,7 @@ Behavior shared by all types:
 ### Basic string secret
 
 ```go
-import "github.com/zauberhaus/secrets"
+import "github.com/zauberhaus/secrets/v2"
 
 var s secrets.StringSecret
 fmt.Println(s)          // ""  (empty → no asterisks)
@@ -301,8 +299,16 @@ func main() {
 ## Installation
 
 ```sh
-go get github.com/zauberhaus/secrets
+go get github.com/zauberhaus/secrets/v2
 ```
+
+### Upgrading from v1
+
+Change the import path to `github.com/zauberhaus/secrets/v2`. The package name is still `secrets`. Behavior changes:
+
+- `StringSecret` is now a struct instead of a `[]byte`, so conversions such as `StringSecret(b)`, `[]byte(s)`, `len(s)` or slicing no longer compile. `var s secrets.StringSecret`, `NewStringSecret`, `NewStringFlag` and all methods work as before.
+- `ID()` is keyed (HMAC-SHA256) instead of an unsalted hash, so IDs differ from v1 and, unless every process calls `SetIDKey` with the same key, between processes.
+- `Equal` and `secrets.Equal` return `false` when either secret is empty, as documented; v1 treated two empty secrets as equal.
 
 ## License
 

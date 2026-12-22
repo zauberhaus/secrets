@@ -16,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zauberhaus/secrets"
+	"github.com/zauberhaus/secrets/v2"
 )
 
 func generateECKey(t *testing.T) *ecdsa.PrivateKey {

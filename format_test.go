@@ -68,6 +68,7 @@ func TestFormat_UnexportedFields(t *testing.T) {
 		token     *PlainSecret[string]
 		encrypted EncryptedSecret[[]byte]
 		guarded   *GuardedSecret[string]
+		str       StringSecret
 	}
 
 	cfg := config{
@@ -76,6 +77,7 @@ func TestFormat_UnexportedFields(t *testing.T) {
 		token:     &PlainSecret[string]{val: new("tok-plain")},
 		encrypted: *newEncrypted([]byte("enc-plain")),
 		guarded:   NewGuardedSecret("guard-plain"),
+		str:       *NewStringSecret("str-plain").(*StringSecret),
 	}
 
 	var logged bytes.Buffer
@@ -87,7 +89,7 @@ func TestFormat_UnexportedFields(t *testing.T) {
 	}
 
 	for _, out := range outputs {
-		for _, plaintext := range []string{"hunter2", "4242", "tok-plain", "enc-plain", "guard-plain"} {
+		for _, plaintext := range []string{"hunter2", "4242", "tok-plain", "enc-plain", "guard-plain", "str-plain"} {
 			assert.NotContains(t, out, plaintext, out)
 		}
 

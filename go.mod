@@ -1,4 +1,4 @@
-module github.com/zauberhaus/secrets
+module github.com/zauberhaus/secrets/v2
 
 go 1.27.3
 

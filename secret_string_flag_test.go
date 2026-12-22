@@ -240,7 +240,7 @@ func TestSecretStringFlag_Destroy_WipesBytes(t *testing.T) {
 
 	// Hold a reference to the backing array before Destroy; it keeps the
 	// memory alive so we can verify it was zeroed.
-	original := []byte(s)
+	original := s.ciphertext()
 
 	s.Destroy()
 
@@ -264,7 +264,7 @@ func TestSecretStringFlag_Destroy_ThenSet(t *testing.T) {
 }
 
 func TestSecretStringFlag_Get_DataTooShort(t *testing.T) {
-	s := StringSecret("short") // 5 bytes < 12 (AES-GCM nonce size)
+	s := StringSecret{data: new([]byte("short"))} // 5 bytes < 12 (AES-GCM nonce size)
 
 	assert.PanicsWithError(t, "ciphertext too short", func() {
 		_ = s.Secret()
@@ -278,7 +278,8 @@ func TestSecretStringFlag_CorruptedData(t *testing.T) {
 	require.NoError(t, err)
 
 	// Corrupt the ciphertext
-	s[len(s)-1] ^= 0xff
+	ct := s.ciphertext()
+	ct[len(ct)-1] ^= 0xff
 
 	assert.Panics(t, func() {
 		_ = s.Secret()
@@ -311,14 +312,14 @@ func TestNewStringFlag_PanicsOnInvalidKeySize(t *testing.T) {
 }
 
 func TestSecretStringFlag_Hash_Error(t *testing.T) {
-	s := StringSecret("short") // 5 bytes < 12 (AES-GCM nonce size)
+	s := StringSecret{data: new([]byte("short"))} // 5 bytes < 12 (AES-GCM nonce size)
 
 	_, err := s.Hash()
 	require.Error(t, err)
 }
 
 func TestSecretStringFlag_ID_Error(t *testing.T) {
-	s := StringSecret("short") // 5 bytes < 12 (AES-GCM nonce size)
+	s := StringSecret{data: new([]byte("short"))} // 5 bytes < 12 (AES-GCM nonce size)
 
 	_, err := s.ID()
 	require.Error(t, err)

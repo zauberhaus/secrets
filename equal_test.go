@@ -104,7 +104,8 @@ func TestEqual_CorruptedData(t *testing.T) {
 func TestEqual_CorruptedStringFlag(t *testing.T) {
 	s := stringFlag("pw")
 	f := s.(*StringSecret)
-	(*f)[len(*f)-1] ^= 0xff
+	ct := f.ciphertext()
+	ct[len(ct)-1] ^= 0xff
 
 	assert.NotPanics(t, func() {
 		assert.False(t, s.Equal(stringFlag("pw")))

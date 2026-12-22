@@ -17,16 +17,26 @@ import (
 
 // StringSecret is a string value encrypted with AES-256-GCM, using the same
 // package key (and [SetKey]) as [EncryptedSecret]. Unlike EncryptedSecret it
-// needs no wrapper struct: the slice itself is the ciphertext.
+// is not generic: it always holds a string and satisfies Secret[[]byte].
 //
-// Store it in structs as a *StringSecret (NewStringSecret returns one). fmt
-// cannot call String on a value reached through an unexported field and
-// prints a StringSecret held by value there as its ciphertext bytes, which
-// reveal the plaintext length; a pointer field prints only as an address.
+// The ciphertext is kept behind a pointer so that fmt prints only an address
+// when it reaches a StringSecret through an unexported struct field, instead
+// of the ciphertext bytes, which reveal the plaintext length.
 //
 // See [EncryptedSecret] for the key-management, memory-exposure and
 // concurrency caveats that apply here too.
-type StringSecret []byte
+type StringSecret struct {
+	data *[]byte
+}
+
+// ciphertext returns the stored ciphertext, or nil when empty.
+func (s *StringSecret) ciphertext() []byte {
+	if s == nil || s.data == nil {
+		return nil
+	}
+
+	return *s.data
+}
 
 var secretStringFlagAAD = []byte("secrets.SecretStringFlag")
 
@@ -62,7 +72,7 @@ func (s *StringSecret) set(val *string) error {
 	}
 
 	if val == nil || len(*val) == 0 {
-		*s = nil
+		s.data = nil
 		return nil
 	}
 
@@ -80,7 +90,7 @@ func (s *StringSecret) setBytes(plaintext []byte) error {
 	}
 
 	if len(plaintext) == 0 {
-		*s = nil
+		s.data = nil
 		return nil
 	}
 
@@ -89,7 +99,7 @@ func (s *StringSecret) setBytes(plaintext []byte) error {
 		return err
 	}
 
-	*s = data
+	s.data = &data
 
 	return nil
 }
@@ -100,13 +110,13 @@ func (s *StringSecret) Destroy() {
 		return
 	}
 
-	memguard.WipeBytes(*s)
-	*s = nil
+	memguard.WipeBytes(s.ciphertext())
+	s.data = nil
 }
 
 // Empty implements [Secret].
 func (s *StringSecret) Empty() bool {
-	return s == nil || len(*s) == 0
+	return len(s.ciphertext()) == 0
 }
 
 // Hash returns an unsalted SHA-256 hash of the plaintext. For low-entropy
@@ -152,7 +162,7 @@ func (s *StringSecret) MarshalSecret() (text []byte, err error) {
 		return []byte{}, nil
 	}
 
-	return decryptBytes(*s, secretStringFlagAAD)
+	return decryptBytes(s.ciphertext(), secretStringFlagAAD)
 }
 
 // MarshalText returns the masked form of the secret, never the plaintext.
@@ -184,8 +194,7 @@ func (s StringSecret) String() string {
 	return strings.Repeat("*", 5)
 }
 
-// GoString masks the value for %#v, which would otherwise print the
-// ciphertext bytes.
+// GoString masks the value for %#v, which bypasses String.
 func (s StringSecret) GoString() string {
 	return goString(reflect.TypeOf(s), s.String())
 }
