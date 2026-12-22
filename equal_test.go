@@ -24,7 +24,7 @@ func TestEqual_Methods(t *testing.T) {
 		{"plain same", NewSecret("pw"), NewSecret("pw"), true},
 		{"plain different", NewSecret("pw"), NewSecret("other"), false},
 		{"plain prefix", NewSecret("pw"), NewSecret("pw2"), false},
-		{"plain empty", NewSecret(""), NewSecret(""), true},
+		{"plain empty", NewSecret(""), NewSecret(""), false},
 		{"plain empty vs value", NewSecret(""), NewSecret("pw"), false},
 		{"guarded same", NewGuardedSecret("pw"), NewGuardedSecret("pw"), true},
 		{"guarded different", NewGuardedSecret("pw"), NewGuardedSecret("other"), false},
@@ -47,14 +47,14 @@ func TestEqual_SecretStringFlag(t *testing.T) {
 	assert.True(t, stringFlag("pw").Equal(stringFlag("pw")))
 	assert.False(t, stringFlag("pw").Equal(stringFlag("other")))
 	assert.False(t, stringFlag("pw").Equal(stringFlag("pw2")))
-	assert.True(t, stringFlag("").Equal(stringFlag("")))
+	assert.False(t, stringFlag("").Equal(stringFlag("")))
 	assert.True(t, stringFlag("pw").Equal(NewSecret([]byte("pw"))))
 	assert.False(t, stringFlag("pw").Equal(NewSecret([]byte("other"))))
 }
 
 func TestEqual_SameInstance(t *testing.T) {
 	for _, s := range []Secret[string]{NewSecret("pw"), NewGuardedSecret("pw"), newEncrypted("pw")} {
-		assert.True(t, s.Equal(s))
+		assert.True(t, s.Equal(s)) //nolint:gocritic // intentionally checks reflexive equality
 	}
 }
 
@@ -68,9 +68,11 @@ func TestEqual_NilArgument(t *testing.T) {
 }
 
 func TestEqual_NilReceiver(t *testing.T) {
-	var p *PlainSecret[string]
-	var g *GuardedSecret[string]
-	var e *EncryptedSecret[string]
+	var (
+		p *PlainSecret[string]
+		g *GuardedSecret[string]
+		e *EncryptedSecret[string]
+	)
 
 	assert.NotPanics(t, func() {
 		assert.False(t, p.Equal(NewSecret("pw")))
@@ -82,6 +84,7 @@ func TestEqual_NilReceiver(t *testing.T) {
 func TestEqual_AfterDestroy(t *testing.T) {
 	a := newEncrypted("pw")
 	b := newEncrypted("pw")
+
 	a.Destroy()
 
 	assert.False(t, a.Equal(b))
@@ -89,7 +92,8 @@ func TestEqual_AfterDestroy(t *testing.T) {
 
 func TestEqual_CorruptedData(t *testing.T) {
 	a := newEncrypted("pw")
-	a.data[len(a.data)-1] ^= 0xff
+	ct := a.ciphertext()
+	ct[len(ct)-1] ^= 0xff
 
 	assert.NotPanics(t, func() {
 		assert.False(t, a.Equal(newEncrypted("pw")))
@@ -100,7 +104,8 @@ func TestEqual_CorruptedData(t *testing.T) {
 func TestEqual_CorruptedStringFlag(t *testing.T) {
 	s := stringFlag("pw")
 	f := s.(*StringSecret)
-	(*f)[len(*f)-1] ^= 0xff
+	ct := f.ciphertext()
+	ct[len(ct)-1] ^= 0xff
 
 	assert.NotPanics(t, func() {
 		assert.False(t, s.Equal(stringFlag("pw")))
@@ -123,10 +128,12 @@ func TestEqual_GenericNil(t *testing.T) {
 }
 
 func TestEqual_TwoNilPointers(t *testing.T) {
-	var p1, p2 *PlainSecret[string]
-	var g1, g2 *GuardedSecret[string]
-	var e1, e2 *EncryptedSecret[string]
-	var f1, f2 *StringSecret
+	var (
+		p1, p2 *PlainSecret[string]
+		g1, g2 *GuardedSecret[string]
+		e1, e2 *EncryptedSecret[string]
+		f1, f2 *StringSecret
+	)
 
 	assert.False(t, p1.Equal(p2))
 	assert.False(t, g1.Equal(g2))
@@ -135,4 +142,22 @@ func TestEqual_TwoNilPointers(t *testing.T) {
 	assert.False(t, p1.Equal(e2))
 	assert.False(t, Equal(p1, e1))
 	assert.False(t, Equal(g1, f1))
+}
+
+// An unset secret must not match empty input, e.g. an unset API token
+// compared with a request that sends no token.
+func TestEqual_EmptyNeverEqual(t *testing.T) {
+	empties := []Secret[[]byte]{
+		&PlainSecret[[]byte]{},
+		&EncryptedSecret[[]byte]{},
+		&GuardedSecret[[]byte]{},
+		NewStringSecret(""),
+	}
+
+	for _, a := range empties {
+		for _, b := range empties {
+			assert.False(t, a.Equal(b), "%T vs %T", a, b)
+			assert.False(t, Equal(a, b), "%T vs %T", a, b)
+		}
+	}
 }

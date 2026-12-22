@@ -5,6 +5,7 @@ ignorePaths:
   - go.sum
   - .gitignore
   - "*.yaml"
+  - .golangci.yml
   - "*.json"
   - "*_enum.go"
   - coverage.*
@@ -25,18 +26,24 @@ words:
   - Equaler
   - exitcode
   - FIPS
+  - forcetypeassert
   - GCM
   - genproto
   - Getenv
+  - GHASH
   - gitleaks
   - gobin
+  - gocritic
   - gofmt
+  - golangci
   - gopath
   - gosec
   - gotest
   - gotestfmt
   - gotoolchain
   - govulncheck
+  - HMAC
+  - HMACSHA
   - iface
   - KMS
   - memcall
@@ -48,16 +55,21 @@ words:
   - modcache
   - myapp
   - mysecretvalue
+  - nolint
   - nonce
+  - nosec
+  - opad
   - pflag
   - PKCS
   - PKIX
   - planfile
+  - pointee
   - Println
   - RLIMIT
   - secKey
   - securego
   - Serializable
+  - Stdlib
   - stretchr
   - tfstate
   - undecryptable

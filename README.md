@@ -55,7 +55,7 @@ es.Secret()   // []byte("my-api-key")   — decrypts on demand
 
 ### `StringSecret`
 
-A non-generic, `[]byte`-backed type for string-valued secrets (e.g. CLI flags). The slice itself holds the AES-256-GCM ciphertext, encrypted with the same package key (and `SetKey`) as `EncryptedSecret`, so no wrapper struct is needed. It satisfies `Secret[[]byte]`: `Secret()` returns the plaintext as a caller-owned `[]byte` that can be wiped after use.
+A non-generic type for string-valued secrets (e.g. CLI flags). It holds the AES-256-GCM ciphertext, encrypted with the same package key (and `SetKey`) as `EncryptedSecret`. It satisfies `Secret[[]byte]`: `Secret()` returns the plaintext as a caller-owned `[]byte` that can be wiped after use.
 
 ```go
 s := secrets.NewStringSecret("my-api-key") // Secret[[]byte] (a *StringSecret)
@@ -84,7 +84,7 @@ type Secret[T any] interface {
     Secret() T                        // returns the plaintext value
     Empty() bool
     Hash() ([32]byte, error)          // unsalted SHA-256 hash of the plaintext bytes
-    ID() (string, error)              // short, stable identifier derived from the value
+    ID() (string, error)              // short keyed identifier (HMAC) for logging and correlation
     MarshalSecret() ([]byte, error)   // returns the plaintext bytes
     Destroy()                         // wipes the value; the secret reads as empty afterwards
     Equal(other Secret[T]) bool       // constant-time comparison of the hashes; empty secrets are never equal
@@ -96,7 +96,7 @@ Behavior shared by all types:
 - `Set("")` / `UnmarshalText(nil)` clears the secret.
 - Parse errors never quote the input: they wrap `secrets.ErrInvalidValue` and only name the target type (`secrets: invalid value for secret of type int`).
 - Writing to a nil secret pointer returns `secrets.ErrNilSecret` instead of silently dropping the value. Read methods on a nil pointer behave like an empty secret.
-- `Hash()`, `ID()` and `Equal` are unsalted; see the ID section below for the dictionary-attack caveat.
+- `Hash()` and `Equal` are unsalted; never expose `Hash()` for low-entropy secrets. `ID()` is keyed and safe to log; see the ID section below.
 
 ## Supported value types
 
@@ -118,7 +118,7 @@ Behavior shared by all types:
 ### Basic string secret
 
 ```go
-import "github.com/zauberhaus/secrets"
+import "github.com/zauberhaus/secrets/v2"
 
 var s secrets.StringSecret
 fmt.Println(s)          // ""  (empty → no asterisks)
@@ -261,7 +261,7 @@ A plain `pflag.FlagSet` with `ExitOnError` (the default for `pflag.CommandLine`)
 
 ### Identifying a secret without exposing it
 
-`ID()` returns a short, stable Base58-encoded identifier derived from the SHA-256 hash of the secret's plaintext bytes (first 8 bytes of the hash). It lets you correlate log entries or cache keys against a specific secret value without ever logging the value itself.
+`ID()` returns a short Base58-encoded identifier: the first 8 bytes of HMAC-SHA256 of the secret's plaintext bytes under a separate ID key. It lets you correlate log entries or cache keys against a specific secret value without ever logging the value itself.
 
 ```go
 s := secrets.NewSecret("tok_live_abc123")
@@ -269,9 +269,15 @@ id, err := s.ID()
 fmt.Println(id) // e.g. "4i7vEoxMskW" — same every time for the same value
 ```
 
-The same value always produces the same ID; different values produce different IDs (with high probability).
+Within a process the same value always produces the same ID; different values produce different IDs (with high probability). Because the ID is keyed, someone who sees it cannot test password guesses against it without the key.
 
-> ⚠️ The ID is an unsalted hash of the plaintext. For low-entropy secrets (human-chosen passwords), an attacker who sees the ID can confirm guesses offline via a dictionary attack. Only expose IDs of high-entropy secrets (random tokens, generated keys).
+By default the ID key is random per process, so IDs from different processes (or restarts) don't match. To correlate IDs across processes, give each one the same 32-byte key **before** the first `ID()` call:
+
+```go
+secrets.SetIDKey(idKey) // 32 bytes, distinct from the SetKey key
+```
+
+`SetIDKey` follows the same rules as `SetKey`: it panics if the key is already initialized or not 32 bytes, and wipes the caller's slice.
 
 ### Custom encryption key
 
@@ -288,11 +294,21 @@ func main() {
 
 > `SetKey` panics if a key has already been initialized or if the key is not exactly 32 bytes. The key is moved into a locked memory enclave and the caller's slice is **wiped** in the process (also when `SetKey` panics). Cipher texts are bound to their type through GCM associated data, so an `EncryptedSecret[[]byte]` ciphertext cannot be decrypted as, say, an `EncryptedSecret[int]` or a `StringSecret`.
 
+> Each encryption opens the key briefly; the expanded AES key schedule and GCM state derived from it are wiped immediately afterwards. Short-lived copies the Go runtime makes on the stack or in registers cannot be wiped, so protection while a key is in use is best effort.
+
 ## Installation
 
 ```sh
-go get github.com/zauberhaus/secrets
+go get github.com/zauberhaus/secrets/v2
 ```
+
+### Upgrading from v1
+
+Change the import path to `github.com/zauberhaus/secrets/v2`. The package name is still `secrets`. Behavior changes:
+
+- `StringSecret` is now a struct instead of a `[]byte`, so conversions such as `StringSecret(b)`, `[]byte(s)`, `len(s)` or slicing no longer compile. `var s secrets.StringSecret`, `NewStringSecret`, `NewStringFlag` and all methods work as before.
+- `ID()` is keyed (HMAC-SHA256) instead of an unsalted hash, so IDs differ from v1 and, unless every process calls `SetIDKey` with the same key, between processes.
+- `Equal` and `secrets.Equal` return `false` when either secret is empty, as documented; v1 treated two empty secrets as equal.
 
 ## License
 

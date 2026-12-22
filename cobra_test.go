@@ -18,11 +18,12 @@ import (
 func buildCmd[T any](secret Secret[T]) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "test",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, _ []string) error {
 			return nil
 		},
 	}
 	cmd.Flags().Var(secret, "secret", "a secret value")
+
 	return cmd
 }
 
@@ -60,7 +61,7 @@ func TestCobraFlag_PlainSecret_EmptyStringIsEmpty(t *testing.T) {
 	err := cmd.Execute()
 	require.NoError(t, err)
 	assert.True(t, secret.Empty())
-	assert.Equal(t, "", secret.String())
+	assert.Empty(t, secret.String())
 }
 
 func TestCobraFlag_PlainSecret_TypeName(t *testing.T) {
@@ -114,7 +115,7 @@ func TestCobraFlag_EncryptedSecret_EmptyStringIsEmpty(t *testing.T) {
 	err := cmd.Execute()
 	require.NoError(t, err)
 	assert.True(t, secret.Empty())
-	assert.Equal(t, "", secret.String())
+	assert.Empty(t, secret.String())
 }
 
 func TestCobraFlag_EncryptedSecret_TypeName(t *testing.T) {
@@ -135,10 +136,11 @@ func TestCobraFlag_EncryptedSecret_OverwriteValue(t *testing.T) {
 
 func TestCobraFlag_EncryptedSecret_ValueIsEncryptedInMemory(t *testing.T) {
 	const plaintext = "mysecretvalue"
+
 	secret := newEncrypted(plaintext)
 
 	// The raw bytes stored in the struct must not contain the plaintext.
-	assert.NotContains(t, string(secret.data), plaintext)
+	assert.NotContains(t, string(secret.ciphertext()), plaintext)
 	// But decryption via Secret() must still return the original value.
 	assert.Equal(t, plaintext, secret.Secret())
 }
@@ -177,7 +179,7 @@ func TestCobraFlag_GuardedSecret_EmptyStringIsEmpty(t *testing.T) {
 	err := cmd.Execute()
 	require.NoError(t, err)
 	assert.True(t, secret.Empty())
-	assert.Equal(t, "", secret.String())
+	assert.Empty(t, secret.String())
 }
 
 func TestCobraFlag_GuardedSecret_TypeName(t *testing.T) {
@@ -215,7 +217,7 @@ func TestCobraFlag_GuardedSecret_InvalidJSON(t *testing.T) {
 	cmd.SetArgs([]string{"--secret", "not-json"})
 
 	err := cmd.Execute()
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 // --- Both types: invalid flag value ---
@@ -229,7 +231,7 @@ func TestCobraFlag_PlainSecret_InvalidJSON(t *testing.T) {
 	cmd.SetArgs([]string{"--secret", "not-json"})
 
 	err := cmd.Execute()
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestCobraFlag_EncryptedSecret_InvalidJSON(t *testing.T) {
@@ -239,5 +241,5 @@ func TestCobraFlag_EncryptedSecret_InvalidJSON(t *testing.T) {
 	cmd.SetArgs([]string{"--secret", "not-a-number"})
 
 	err := cmd.Execute()
-	assert.Error(t, err)
+	require.Error(t, err)
 }

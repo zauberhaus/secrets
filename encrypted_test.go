@@ -7,6 +7,7 @@ package secrets
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -41,17 +42,18 @@ func TestEncryptedSecret_PointerStruct_RoundTrip(t *testing.T) {
 func TestEncryptedSecret_SetEmpty(t *testing.T) {
 	es := newEncrypted("initial")
 	err := es.Set("")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, es.Empty())
 }
 
 func TestEncryptedSecret_MarshalSecret(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	err := es.UnmarshalText([]byte("unmarshaled-secret"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	b, err := es.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	assert.Equal(t, []byte("unmarshaled-secret"), b)
 }
@@ -62,21 +64,22 @@ func TestEncryptedSecret_StringAndMarshal(t *testing.T) {
 	assert.Equal(t, "*****", es.String())
 
 	b, err := es.MarshalText()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "*****", string(b))
 
 	empty := EncryptedSecret[string]{}
-	assert.Equal(t, "", empty.String())
+	assert.Empty(t, empty.String())
 
 	eb, err := empty.MarshalText()
-	assert.NoError(t, err)
-	assert.Equal(t, "", string(eb))
+	require.NoError(t, err)
+	assert.Empty(t, string(eb))
 }
 
 func TestEncryptedSecret_UnmarshalText(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	err := es.UnmarshalText([]byte("unmarshaled-secret"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "unmarshaled-secret", es.Secret())
 }
 
@@ -87,13 +90,15 @@ func TestEncryptedSecret_Secret(t *testing.T) {
 
 func TestEncryptedSecret_GetEmpty(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	got := es.Secret()
 	assert.Empty(t, got)
 }
 
 func TestEncryptedSecret_GetTooShort(t *testing.T) {
 	var es EncryptedSecret[string]
-	es.data = []byte("012345678912")
+
+	es.data = new([]byte("012345678912"))
 
 	assert.PanicsWithError(t, "cipher: message authentication failed", func() {
 		_ = es.Secret()
@@ -104,7 +109,8 @@ func TestEncryptedSecret_CorruptedData(t *testing.T) {
 	es := newEncrypted("my-secret")
 
 	// Corrupt the ciphertext
-	es.data[len(es.data)-1] ^= 0xff
+	ct := es.ciphertext()
+	ct[len(ct)-1] ^= 0xff
 
 	assert.Panics(t, func() {
 		_ = es.Secret()
@@ -119,8 +125,9 @@ func TestEncryptedSecret_Set_InvalidKeySize(t *testing.T) {
 	secKey.enclave = memguard.NewEnclave([]byte("invalid-size"))
 
 	var es EncryptedSecret[string]
+
 	err := es.Set("some-secret")
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestEncryptedSecret_Get_InvalidKeySize(t *testing.T) {
@@ -128,8 +135,9 @@ func TestEncryptedSecret_Get_InvalidKeySize(t *testing.T) {
 	defer func() { secKey.enclave = oldEnclave }()
 
 	var es EncryptedSecret[string]
+
 	err := es.Set("some-secret")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Force an invalid AES key size
 	secKey.enclave = memguard.NewEnclave([]byte("invalid-size"))
@@ -144,19 +152,22 @@ func TestSetKey_Success(t *testing.T) {
 	defer func() { secKey.enclave = oldEnclave }()
 
 	secKey.enclave = nil
+
 	const customKey = "12345678901234567890123456789012"
 	SetKey([]byte(customKey)) // SetKey wipes its input, so pass a fresh copy
 
 	buf, err := secKey.open()
-	assert.NoError(t, err)
+	require.NoError(t, err)
+
 	defer buf.Destroy()
+
 	assert.Equal(t, customKey, string(buf.Bytes()))
 }
 
 func TestSetKey_Panic(t *testing.T) {
 	// Ensure the key is already initialized
 	buf, err := secKey.open()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	buf.Destroy()
 
 	defer func() {
@@ -164,6 +175,7 @@ func TestSetKey_Panic(t *testing.T) {
 			assert.Fail(t, "Expected SetKey to panic because key is already initialized")
 		}
 	}()
+
 	SetKey([]byte("some-key-that-is-32-bytes-long!!!"))
 }
 
@@ -194,7 +206,7 @@ func TestSetKey_WipesSource(t *testing.T) {
 type errorMarshalerText struct{}
 
 func (e errorMarshalerText) MarshalText() ([]byte, error) {
-	return nil, fmt.Errorf("text marshal error")
+	return nil, errors.New("text marshal error")
 }
 
 func (e *errorMarshalerText) UnmarshalText([]byte) error {
@@ -223,6 +235,7 @@ func (m mockGlobalJSON) MarshalJSON() ([]byte, error) {
 func (m *mockGlobalJSON) UnmarshalJSON(text []byte) error {
 	v := strings.Trim(string(text), `"`)
 	*m = mockGlobalJSON(v)
+
 	return nil
 }
 
@@ -285,14 +298,15 @@ func TestEncryptedSecret_JSONMarshaler(t *testing.T) {
 	assert.False(t, es.Empty())
 
 	data, err := json.Marshal(es)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"*****"`, string(data))
 }
 
 func TestEncryptedSecret_JSONUnmarshaler(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	err := json.Unmarshal([]byte(`"abcdefg"`), &es)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.False(t, es.Empty())
 
 	text := es.Secret()
@@ -309,8 +323,9 @@ func TestEncryptedSecret_Type(t *testing.T) {
 
 func TestEncryptedSecret_MarshalSecret_Empty(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	b, err := es.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte{}, b)
 }
 
@@ -319,7 +334,7 @@ func TestEncryptedSecret_MarshalSecret_Bytes(t *testing.T) {
 	es := newEncrypted(plain)
 
 	b, err := es.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, plain, b)
 }
 
@@ -328,7 +343,7 @@ func TestEncryptedSecret_MarshalSecret_JSONMarshalerBranch(t *testing.T) {
 	es := newEncrypted(obj)
 
 	b, err := es.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"json-data"`, string(b))
 }
 
@@ -336,49 +351,54 @@ func TestEncryptedSecret_MarshalSecret_MatchesPlain(t *testing.T) {
 	es := newEncrypted(42)
 
 	b, err := es.MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	want, err := NewSecret(42).MarshalSecret()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, want, b)
 	assert.True(t, Equal(Secret[int](es), NewSecret(42)))
 }
 
 func TestEncryptedSecret_Get_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	val, err := es.get()
-	assert.NoError(t, err)
-	assert.Equal(t, "", val)
+	require.NoError(t, err)
+	assert.Empty(t, val)
 }
 
 func TestEncryptedSecret_UnmarshalText_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := es.UnmarshalText([]byte("hello"))
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
 func TestEncryptedSecret_UnmarshalJSON_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	assert.NotPanics(t, func() {
 		err := es.UnmarshalJSON([]byte(`"hello"`))
-		assert.ErrorIs(t, err, ErrNilSecret)
+		require.ErrorIs(t, err, ErrNilSecret)
 	})
 }
 
 func TestEncryptedSecret_ID_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	assert.NotPanics(t, func() {
 		id, err := es.ID()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Empty(t, id)
 	})
 }
 
 func TestEncryptedSecret_Get_DataTooShort(t *testing.T) {
 	var es EncryptedSecret[string]
-	es.data = []byte("short") // 5 bytes < 12 (AES-GCM nonce size)
+
+	es.data = new([]byte("short")) // 5 bytes < 12 (AES-GCM nonce size)
 
 	assert.PanicsWithError(t, "ciphertext too short", func() {
 		_ = es.Secret()
@@ -387,23 +407,26 @@ func TestEncryptedSecret_Get_DataTooShort(t *testing.T) {
 
 func TestEncryptedSecret_UnmarshalJSON_Error(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	err := json.Unmarshal([]byte(`not-valid-json`), &es)
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestEncryptedSecret_MarshalJSON_DoesNotDecrypt(t *testing.T) {
 	var es EncryptedSecret[string]
-	es.data = []byte("short") // would fail if MarshalJSON decrypted
+
+	es.data = new([]byte("short")) // would fail if MarshalJSON decrypted
 
 	b, err := es.MarshalJSON()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, `"*****"`, string(b))
 }
 
 func TestEncryptedSecret_Set_MarshalSecretError(t *testing.T) {
 	var es EncryptedSecret[errorMarshalerText]
+
 	err := es.set(errorMarshalerText{})
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Equal(t, "text marshal error", err.Error())
 }
 
@@ -411,14 +434,15 @@ func TestEncryptedSecret_UnmarshalText_Error(t *testing.T) {
 	// int requires valid JSON; passing non-JSON causes SimpleSecret.UnmarshalText
 	// to return an error, which propagates through EncryptedSecret.UnmarshalText.
 	var es EncryptedSecret[int]
+
 	err := es.UnmarshalText([]byte("not-a-number"))
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestEncryptedSecret_ID_String(t *testing.T) {
 	es := newEncrypted("my-secret")
 	id, err := es.ID()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, id)
 }
 
@@ -427,8 +451,9 @@ func TestEncryptedSecret_ID_Deterministic(t *testing.T) {
 	es2 := newEncrypted("same-value")
 	id1, err1 := es1.ID()
 	id2, err2 := es2.ID()
-	assert.NoError(t, err1)
-	assert.NoError(t, err2)
+
+	require.NoError(t, err1)
+	require.NoError(t, err2)
 	assert.Equal(t, id1, id2)
 }
 
@@ -443,15 +468,16 @@ func TestEncryptedSecret_ID_DifferentValues(t *testing.T) {
 func TestEncryptedSecret_ID_Bytes(t *testing.T) {
 	es := newEncrypted([]byte("byte-secret"))
 	id, err := es.ID()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, id)
 }
 
 func TestEncryptedSecret_ID_MarshalError(t *testing.T) {
 	es := newEncrypted(42)
-	es.data[len(es.data)-1] ^= 0xff // corrupt so decryption fails
+	ct := es.ciphertext()
+	ct[len(ct)-1] ^= 0xff // corrupt so decryption fails
 	_, err := es.ID()
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestEncryptedSecret_UnmarshalJSON_SetError(t *testing.T) {
@@ -463,8 +489,9 @@ func TestEncryptedSecret_UnmarshalJSON_SetError(t *testing.T) {
 	secKey.enclave = memguard.NewEnclave([]byte("bad-key-size"))
 
 	var es EncryptedSecret[string]
+
 	err := json.Unmarshal([]byte(`"hello"`), &es)
-	assert.Error(t, err)
+	require.Error(t, err)
 }
 
 func TestEncryptedSecret_Destroy(t *testing.T) {
@@ -474,7 +501,7 @@ func TestEncryptedSecret_Destroy(t *testing.T) {
 	es.Destroy()
 
 	assert.True(t, es.Empty())
-	assert.Equal(t, "", es.String())
+	assert.Empty(t, es.String())
 }
 
 func TestEncryptedSecret_Destroy_WipesBytes(t *testing.T) {
@@ -482,7 +509,7 @@ func TestEncryptedSecret_Destroy_WipesBytes(t *testing.T) {
 
 	// Hold a reference to the backing array before Destroy; it keeps the
 	// memory alive so we can verify it was zeroed.
-	original := es.data
+	original := es.ciphertext()
 
 	es.Destroy()
 
@@ -491,6 +518,7 @@ func TestEncryptedSecret_Destroy_WipesBytes(t *testing.T) {
 
 func TestEncryptedSecret_Destroy_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	assert.NotPanics(t, func() { es.Destroy() })
 }
 
@@ -499,7 +527,7 @@ func TestEncryptedSecret_Destroy_ThenSet(t *testing.T) {
 	es.Destroy()
 
 	err := es.Set("second")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "second", es.Secret())
 }
 
@@ -512,31 +540,35 @@ func TestEncryptedSecret_Get_UnmarshalError(t *testing.T) {
 	es := newEncrypted(failingUnmarshalText{Data: "payload"})
 
 	_, err := es.get()
-	assert.ErrorIs(t, err, ErrInvalidValue)
+	require.ErrorIs(t, err, ErrInvalidValue)
 	assert.NotContains(t, err.Error(), "payload")
 }
 
 func TestEncryptedSecret_UnmarshalJSON_InvalidJSON(t *testing.T) {
 	var es EncryptedSecret[string]
+
 	err := es.UnmarshalJSON([]byte("{not json"))
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.True(t, es.Empty())
 }
 
 func TestEncryptedSecret_Hash_NilReceiver(t *testing.T) {
 	var es *EncryptedSecret[string]
+
 	hash, err := es.Hash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, [32]byte{}, hash)
 }
 
 func TestEncryptedSecret_Empty_NilReceiver(t *testing.T) {
 	var s *EncryptedSecret[string]
+
 	assert.NotPanics(t, func() {
 		assert.True(t, s.Empty())
 	})
 
 	var iface Secret[string] = s
+
 	assert.NotPanics(t, func() {
 		assert.True(t, iface.Empty())
 	})

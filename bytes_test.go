@@ -12,10 +12,12 @@ import (
 
 func TestBytesSecret_UnmarshalText(t *testing.T) {
 	var s PlainSecret[[]byte]
+
 	err := s.UnmarshalText([]byte("my-secret"))
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+
 	if !bytes.Equal(s.Secret(), []byte("my-secret")) {
 		t.Errorf("Expected 'my-secret', got '%s'", s)
 	}
@@ -37,6 +39,7 @@ func TestBytesSecret_MarshalText(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Unexpected error: %v", err)
 			}
+
 			if !bytes.Equal(b, tt.expected) {
 				t.Errorf("Expected '%s', got '%s'", tt.expected, string(b))
 			}

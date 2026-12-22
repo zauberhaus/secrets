@@ -11,7 +11,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zauberhaus/secrets"
+	"github.com/zauberhaus/secrets/v2"
 )
 
 func generateJWTToken(t *testing.T) *jwt.Token {
@@ -57,8 +57,9 @@ func TestJWTToken_MarshalSecret(t *testing.T) {
 
 func TestJWTToken_UnmarshalText_Invalid(t *testing.T) {
 	var s jwt.Token
+
 	secret := secrets.NewSecret(&s)
 
 	err := secret.Set("not-a-valid-jwt")
-	assert.Error(t, err)
+	require.Error(t, err)
 }

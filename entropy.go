@@ -7,6 +7,7 @@ package secrets
 
 import "math"
 
+// CalculateEntropy returns the Shannon entropy of data in bits per byte.
 func CalculateEntropy(data []byte) float64 {
 	size := len(data)
 	if size == 0 {
@@ -21,6 +22,7 @@ func CalculateEntropy(data []byte) float64 {
 
 	// 2. Calculate Shannon entropy: H = -sum(P(i) * log2(P(i)))
 	var entropy float64
+
 	for _, count := range counts {
 		if count == 0 {
 			continue

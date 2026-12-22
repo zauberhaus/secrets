@@ -10,12 +10,15 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"io"
 	"reflect"
 
 	"github.com/awnumar/memguard"
 	"github.com/spf13/pflag"
 )
 
+// Secret is a value of type T that masks itself when printed, logged or
+// marshaled. Use Secret or MarshalSecret to get at the plaintext.
 type Secret[T any] interface {
 	encoding.TextMarshaler
 	encoding.TextUnmarshaler
@@ -37,6 +40,7 @@ type Secret[T any] interface {
 	pflag.Value
 }
 
+// Wipe overwrites data with zeros.
 func Wipe(data []byte) {
 	memguard.WipeBytes(data)
 }
@@ -47,18 +51,40 @@ func goString(t reflect.Type, masked string) string {
 	return fmt.Sprintf("%v(%q)", t, masked)
 }
 
+// formatSecret implements [fmt.Formatter] for the secret types. fmt only
+// consults String for %v, %s, %q, %x and %X; any other verb (%d, %t, %f, …)
+// would otherwise print the struct fields, including the plaintext.
+func formatSecret(f fmt.State, verb rune, masked, goSyntax string) {
+	switch verb {
+	case 'v':
+		if f.Flag('#') {
+			_, _ = io.WriteString(f, goSyntax)
+			return
+		}
+
+		_, _ = fmt.Fprintf(f, fmt.FormatString(f, verb), masked)
+	case 's', 'q', 'x', 'X':
+		_, _ = fmt.Fprintf(f, fmt.FormatString(f, verb), masked)
+	default:
+		_, _ = fmt.Fprintf(f, fmt.FormatString(f, 's'), masked)
+	}
+}
+
 // Equal reports whether both secrets hold the same plaintext bytes,
 // comparing their hashes in constant time. Empty secrets are never equal.
-func Equal[X any, Y any](s1 Secret[X], s2 Secret[Y]) bool {
+func Equal[X, Y any](s1 Secret[X], s2 Secret[Y]) bool {
 	return equalHash(s1, s2)
 }
 
 type hasher interface {
 	Hash() ([32]byte, error)
+	Empty() bool
 }
 
-func equalHash(s1 hasher, s2 hasher) bool {
-	if s1 == nil || s2 == nil {
+func equalHash(s1, s2 hasher) bool {
+	// An empty secret hashes to sha256(""), so without this check two unset
+	// secrets would compare equal (e.g. an unset token matching empty input).
+	if s1 == nil || s2 == nil || s1.Empty() || s2.Empty() {
 		return false
 	}
 
